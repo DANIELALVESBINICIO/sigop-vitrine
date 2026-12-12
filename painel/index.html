@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIGOP · Rastreabilidade de andaimes (dados fictícios)</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#17212b;--mut:#5d6b7a;--line:#dde3ea;--brand:#1f5fbf;--good:#1a7f4b;--warn:#b26a00;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#12304f;color:#fff;padding:14px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header .tag{background:#ffffff22;border-radius:99px;padding:2px 10px;font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto}nav a{color:#cfe0f5;text-decoration:none;padding:6px 12px;border-radius:6px}
+nav a.on{background:#fff;color:#12304f;font-weight:600}
+main{max-width:1100px;margin:20px auto;padding:0 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi,.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi small{color:var(--mut);display:block}.kpi b{font-size:26px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:3px 11px;cursor:pointer;font:inherit}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;background:#e8edf3}.pill.good{background:#dff3e8;color:var(--good)}.pill.warn{background:#fff0d6;color:var(--warn)}.pill.bad{background:#fbe0de;color:var(--bad)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}label{display:grid;gap:3px;color:var(--mut);font-size:12px}
+input,select,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px}
+button.pri{background:var(--brand);color:#fff;border-color:var(--brand);cursor:pointer}
+.auto{grid-column:1/-1;background:#eef3fa;border-radius:8px;padding:10px 12px;color:var(--mut)}
+.bar{display:grid;grid-template-columns:100px 1fr 90px;gap:8px;align-items:center;margin:3px 0}.bar i{display:block;height:10px;background:var(--brand);border-radius:5px}
+.log{font:12px ui-monospace,monospace}.foto{display:inline-block;margin:4px 6px 0 0;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fafbfd;font:11px ui-monospace,monospace}
+.foto svg{display:block;margin-bottom:3px}
+.toast{position:fixed;right:20px;bottom:20px;background:#12304f;color:#fff;padding:10px 16px;border-radius:8px}
+h2{margin:0 0 10px;font-size:16px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>SIGOP · Rastreabilidade de andaimes</h1><span class="tag">DADOS FICTÍCIOS · Empresa X</span>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<script src="../src/regras-ciclo.js"></script>
+<script src="dados-ficticios.js"></script>
+<script>
+const R = RegrasCiclo, H = HISTORICO;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '—').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' }) : '—';
+const ABAS = [['painel', 'Painel'], ['cadastro', 'Cadastro'], ['atualizar', 'Atualização'], ['fotos', 'Fotos'], ['historico', 'Histórico']];
+const filtros = { obra: new Set(), setor: new Set() };
+let toastTimer;
+function toast(t) { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.append(e); setTimeout(() => e.remove(), 3500); }
+
+function ultimosCiclos() { return R.todosOsIds(H).map((id) => R.cicloAtual(H, id)); }
+
+function pgPainel() {
+  const todos = ultimosCiclos();
+  const vis = todos.filter((c) => Object.keys(filtros).every((k) => !filtros[k].size || filtros[k].has(c[k])));
+  const ok = vis.filter((c) => R.duracao(c).k === 'ok'), hs = ok.map((c) => R.duracao(c).h), med = R.mediana(hs);
+  const multi = R.todosOsIds(H).filter((id) => R.ciclosDoId(H, id).length > 1).length;
+  const ativos = vis.filter((c) => c.situacao === 'Ativo').length, comFoto = vis.filter((c) => c.fotos.length).length;
+  const kp = (l, v, s) => `<div class="kpi"><small>${l}</small><b>${v}</b><small>${s}</small></div>`;
+  const chips = (k, rot) => `<div><small>${rot}</small><div class="chips">` + [...new Set(todos.map((c) => c[k]))].sort().map((v) => `<button class="chip ${filtros[k].has(v) ? 'on' : ''}" data-f="${k}|${esc(v)}">${esc(v)}</button>`).join('') + '</div></div>';
+  const max = Math.max(1, ...hs);
+  const barras = ok.sort((a, b) => R.duracao(b).h - R.duracao(a).h).slice(0, 10).map((c) => `<div class="bar"><span>${c.id}</span><div><i style="width:${Math.max(2, R.duracao(c).h / max * 100)}%"></i></div><b>${R.formatarHoras(R.duracao(c).h)}</b></div>`).join('');
+  const linhas = vis.sort((a, b) => a.id < b.id ? -1 : 1).map((c) => {
+    const d = R.duracao(c);
+    return `<tr><td><b>${c.id}</b><br><small>${esc(c.equipamento)}</small></td><td>${esc(c.obra)}<br><small>${esc(c.local)} · piso ${esc(c.piso)}</small></td><td>${c.ciclo}</td>
+      <td><span class="pill ${c.situacao === 'Ativo' ? 'good' : ''}">${c.situacao}</span><br><small>${esc(c.statusDesmontagem)}</small></td>
+      <td>${esc(c.setor)}<br><small>${esc(c.responsavel)} · ${esc(c.turno)}</small></td>
+      <td>${d.k === 'ok' ? '<b>' + R.formatarHoras(d.h) + '</b>' : d.k === 'sem' ? '—' : '<span class="pill bad">datas inconsistentes</span>'}</td>
+      <td>${c.fotos.length ? c.fotos.length + ' foto(s)' : '<small>sem foto</small>'}</td></tr>`;
+  }).join('');
+  return `<div class="kpis">${kp('Andaimes (ciclo atual)', vis.length, ativos + ' ativos')}${kp('Com mais de um ciclo', multi, 'histórico preservado')}${kp('Montagens com tempo válido', ok.length, 'início e fim coerentes')}${kp('Tempo mediano de montagem', med == null ? '—' : R.formatarHoras(med), comFoto + ' com foto')}</div>
+  <div class="card">${chips('obra', 'Obra')}${chips('setor', 'Setor requisitante')}</div><br>
+  <div class="grid2"><div class="card"><h2>Maiores tempos de montagem</h2>${barras}</div>
+  <div class="card"><h2>Como ler</h2><p>Cada linha é o <b>ciclo atual</b> de um andaime. Ao reutilizar o mesmo ID, o sistema abre o ciclo seguinte e encerra o anterior; os ciclos antigos continuam na aba Histórico.</p></div></div><br>
+  <div class="card"><table><thead><tr><th>Andaime</th><th>Obra / local</th><th>Ciclo</th><th>Situação</th><th>Setor / responsável</th><th>Montagem</th><th>Fotos</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+}
+
+const sel = (n, l, arr) => `<label>${l}<select name="${n}" required>${arr.map((o) => `<option>${o}</option>`).join('')}</select></label>`;
+function pgCadastro() {
+  const ids = R.todosOsIds(H);
+  return `<div class="card"><h2>Cadastro de andaime</h2><form id="f"><label>ID do andaime<input name="id" list="ids" value="AND-A-001" required pattern="AND-[A-F]-[0-9]{3}"><datalist id="ids">${ids.map((i) => `<option>${i}</option>`).join('')}</datalist></label>
+  ${sel('obra', 'Obra', ['Obra A', 'Obra B', 'Obra C'])}${sel('local', 'Local', ['Área 1', 'Área 2', 'Área 3', 'Pátio'])}${sel('piso', 'Piso', ['01', '02', '03', '04'])}
+  <label>Equipamento<input name="equipamento" value="Equipamento 1" required></label>${sel('setor', 'Setor requisitante', ['Mecânica', 'Inspeção', 'Operação', 'Elétrica'])}
+  ${sel('responsavel', 'Responsável', ['Responsável 1', 'Responsável 2', 'Responsável 3', 'Responsável 4'])}${sel('turno', 'Turno', ['Dia', 'Noite'])}${sel('localMontagem', 'Local de montagem', ['Externo', 'Interno'])}${sel('status', 'Status', ['Liberado', 'Pendente de liberação'])}
+  <div class="auto"><b>Preenchido pelo sistema:</b> ciclo (<span id="prevC"></span>), ativo = Sim, início da montagem = hora do envio. Se o ID já tem ciclo ativo, ele é encerrado automaticamente.</div>
+  <div><button class="pri">Cadastrar</button></div></form></div>`;
+}
+function pgAtualizar() {
+  const ids = R.todosOsIds(H);
+  return `<div class="card"><h2>Atualização de andaime</h2><p>Grava um evento novo no ciclo mais recente. Nada é sobrescrito.</p><form id="f">
+  <label>Andaime<select name="id">${ids.map((i) => `<option>${i} · ciclo ${R.cicloAtual(H, i).ciclo}</option>`).join('')}</select></label>
+  <label>Situação<select name="situacao"><option value="">(manter)</option><option>Ativo</option><option>Desativado</option></select></label>
+  <label>Status de desmontagem<select name="statusDesmontagem"><option value="">(manter)</option><option>Montado</option><option>Desmontado</option></select></label>
+  <label>Status de liberação<select name="status"><option value="">(manter)</option><option>Liberado</option><option>Pendente de liberação</option></select></label>
+  <label><span>Montagem concluída?</span><select name="concluirMontagem"><option value="">Não</option><option value="1">Sim, agora</option></select></label>
+  <div><button class="pri">Gravar atualização</button></div></form></div>`;
+}
+function pgFotos() {
+  const ids = R.todosOsIds(H);
+  const svg = '<svg width="96" height="64" viewBox="0 0 96 64"><rect width="96" height="64" fill="#e3e9f1"/><path d="M8 52l22-22 14 14 12-10 30 18z" fill="#b9c6d8"/><circle cx="70" cy="18" r="7" fill="#c9d4e3"/></svg>';
+  const gal = ids.flatMap((i) => R.ciclosDoId(H, i)).filter((c) => c.fotos.length).slice(0, 12).map((c) => `<div class="card"><b>${c.id}</b> · ciclo ${c.ciclo}<br>${c.fotos.map((n) => `<span class="foto">${svg}${n}</span>`).join('')}</div>`).join('');
+  return `<div class="card"><h2>Registro fotográfico</h2><p>As fotos ficam ligadas ao ID e ao ciclo. O nome do arquivo é gerado pelo sistema: <code>ID_CICLO_XX_AAAAMMDD_HHMMSS_NN.jpg</code> (até ${R.MAX_FOTOS} por envio). Aqui as imagens são marcadores genéricos.</p>
+  <form id="f"><label>Andaime<select name="id">${ids.map((i) => `<option>${i} · ciclo ${R.cicloAtual(H, i).ciclo}</option>`).join('')}</select></label><label>Quantidade de fotos<input type="number" name="n" min="1" max="${R.MAX_FOTOS}" value="2"></label><div><button class="pri">Ligar fotos ao ciclo</button></div></form></div><br><div class="kpis" style="grid-template-columns:1fr 1fr">${gal}</div>`;
+}
+function pgHistorico() {
+  const q = (location.hash.split('?id=')[1] || '').toUpperCase();
+  const ids = R.todosOsIds(H), alvo = ids.includes(q) ? q : (ids.find((i) => R.ciclosDoId(H, i).length > 1) || ids[0]);
+  const evs = H.eventos.filter((e) => e.id === alvo);
+  const rot = { CICLO_ABERTO: 'Ciclo aberto', CICLO_ENCERRADO_AUTO: 'Ciclo encerrado automaticamente', ATUALIZADO: 'Atualizado', FOTOS_LIGADAS: 'Fotos ligadas' };
+  return `<div class="card"><h2>Histórico de ${alvo}</h2><p>Só inclusão: não existe editar nem apagar. ${evs.length} evento(s), ${R.ciclosDoId(H, alvo).length} ciclo(s).</p>
+  <form id="f" style="grid-template-columns:240px auto"><label>Andaime<select name="id">${ids.map((i) => `<option ${i === alvo ? 'selected' : ''}>${i}</option>`).join('')}</select></label><div></div></form><br>
+  <table class="log"><thead><tr><th>#</th><th>Quando (UTC)</th><th>Ciclo</th><th>Evento</th><th>Conteúdo</th></tr></thead><tbody>${evs.map((e) => `<tr><td>${e.seq}</td><td>${fmt(e.em)}</td><td>${e.ciclo}</td><td>${rot[e.tipo]}</td><td>${e.tipo === 'FOTOS_LIGADAS' ? esc(e.nomes.join(', ')) : esc(Object.entries(e.campos).filter(([k]) => !['id', 'inicio', 'fim'].includes(k) || e.tipo === 'ATUALIZADO').map(([k, v]) => k + '=' + v).join(' · ').slice(0, 400))}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const PAGINAS = { painel: pgPainel, cadastro: pgCadastro, atualizar: pgAtualizar, fotos: pgFotos, historico: pgHistorico };
+
+function render() {
+  const p = (location.hash.slice(2).split('?')[0]) || 'painel';
+  $('#nav').innerHTML = ABAS.map(([k, l]) => `<a href="#/${k}" class="${k === p ? 'on' : ''}">${l}</a>`).join('');
+  $('#app').innerHTML = (PAGINAS[p] || pgPainel)();
+  const f = $('#f'); if (!f) return;
+  if (p === 'historico') f.id.onchange = () => { location.hash = '#/historico?id=' + f.id.value; };
+  if (p === 'cadastro') {
+    const prev = () => { const c = R.cicloAtual(H, f.id.value); $('#prevC').textContent = c ? 'ciclo ' + (c.ciclo + 1) + (c.situacao !== 'Desativado' ? ', encerra o ' + c.ciclo : '') : 'ciclo 1'; };
+    f.id.oninput = prev; prev();
+  }
+  f.onsubmit = (ev) => {
+    ev.preventDefault(); const v = Object.fromEntries(new FormData(f)), agora = new Date();
+    try {
+      if (p === 'cadastro') { const r = R.cadastrar(H, v, agora.toISOString()); toast(`${v.id} cadastrado · ciclo ${r.ciclo}${r.encerrouAnterior ? ' · ciclo anterior encerrado' : ''}`); }
+      if (p === 'atualizar') { const id = v.id.split(' ')[0]; delete v.id; Object.keys(v).forEach((k) => !v[k] && delete v[k]); R.atualizar(H, id, v, agora.toISOString()); toast(id + ' atualizado'); }
+      if (p === 'fotos') { const r = R.ligarFotos(H, v.id.split(' ')[0], +v.n, agora); toast(r.nomes.length + ' foto(s) ligada(s) ao ciclo ' + r.ciclo); }
+    } catch (e) { toast(e.message); return; }
+    render();
+  };
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  const [k, v] = b.dataset.f.split('|'); filtros[k].has(v) ? filtros[k].delete(v) : filtros[k].add(v); render();
+});
+addEventListener('hashchange', render); render();
+</script>
+</body>
+</html>

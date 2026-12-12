@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules/
+*.xlsx
+*.xls
+*.csv
+*.zip
+.DS_Store

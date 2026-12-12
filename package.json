@@ -1,0 +1,7 @@
+{
+  "name": "sigop-vitrine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vitrine do SIGOP: regras de ciclo, painel e esquema SQL, com dados fictícios.",
+  "scripts": { "test": "node --test tests/regras-ciclo.test.mjs" }
+}
